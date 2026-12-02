@@ -1,37 +1,15 @@
-## Welcome to GitHub Pages
+# Piccolo Mondo
 
-You can use the [editor on GitHub](https://github.com/sophiavigano/ciaoooooooooo/edit/master/README.md) to maintain and preview the content for your website in Markdown files.
+Un semplice mondo voxel 3D da esplorare e costruire, realizzato come pagina web statica.
 
-Whenever you commit to this repository, GitHub Pages will run [Jekyll](https://jekyllrb.com/) to rebuild the pages in your site, from the content in your Markdown files.
+## Come giocare
 
-### Markdown
+- Premi **Entra nel mondo** per iniziare e catturare il mouse.
+- Usa **W** e **S** (o le frecce su e giù) per camminare avanti e indietro.
+- Muovi il mouse per guardarti intorno.
+- Punta un blocco e fai clic sinistro per romperlo; fai clic destro per piazzare un blocco.
+- Scegli **terra**, **pietra** o **legno** dalla barra in basso, oppure usa i tasti **1**, **2** e **3**.
+- Avvicinati a un portale e premi **E** per attraversarlo; l'altro portale ti riporta indietro.
+- Premi **Esc** per liberare il mouse; fai clic su **Riprendi a giocare** per continuare.
 
-Markdown is a lightweight and easy-to-use syntax for styling your writing. It includes conventions for
-
-```markdown
-Syntax highlighted code block
-
-# Header 1
-## Header 2
-### Header 3
-
-- Bulleted
-- List
-
-1. Numbered
-2. List
-
-**Bold** and _Italic_ and `Code` text
-
-[Link](url) and ![Image](src)
-```
-
-For more details see [GitHub Flavored Markdown](https://guides.github.com/features/mastering-markdown/).
-
-### Jekyll Themes
-
-Your Pages site will use the layout and styles from the Jekyll theme you have selected in your [repository settings](https://github.com/sophiavigano/ciaoooooooooo/settings). The name of this theme is saved in the Jekyll `_config.yml` configuration file.
-
-### Support or Contact
-
-Having trouble with Pages? Check out our [documentation](https://help.github.com/categories/github-pages-basics/) or [contact support](https://github.com/contact) and we’ll help you sort it out.
+La pagina usa Three.js da CDN e richiede una connessione a Internet per caricare la libreria. Apri `index.html` in un browser moderno oppure pubblica il repository con GitHub Pages.

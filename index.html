@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#a9d8e8">
+  <title>Piccolo Mondo — esplora e costruisci</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --ink: #f5f3e8;
+      --muted: #c5d0ca;
+      --panel: rgb(20 31 30 / 78%);
+      --line: rgb(255 255 255 / 17%);
+      --accent: #c8ec83;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+
+    body {
+      background: #9dcddd;
+      color: var(--ink);
+      user-select: none;
+    }
+
+    button { font: inherit; }
+
+    #world {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      cursor: crosshair;
+    }
+
+    .topbar {
+      position: fixed;
+      z-index: 2;
+      top: 22px;
+      left: 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .mark {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--panel);
+      box-shadow: 0 8px 26px rgb(21 42 39 / 16%);
+      font-size: 21px;
+    }
+
+    .brand { margin: 0; font-size: 15px; font-weight: 750; letter-spacing: .01em; }
+    .tagline { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+
+    .status {
+      position: fixed;
+      z-index: 2;
+      top: 22px;
+      right: 24px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 13px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 12px;
+      backdrop-filter: blur(12px);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px rgb(200 236 131 / 75%);
+    }
+
+    .crosshair {
+      position: fixed;
+      z-index: 2;
+      top: 50%;
+      left: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .crosshair::before, .crosshair::after {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      display: block;
+      content: "";
+      border-radius: 2px;
+      background: white;
+      box-shadow: 0 1px 3px rgb(0 0 0 / 75%);
+      transform: translate(-50%, -50%);
+    }
+
+    .crosshair::before { width: 2px; height: 16px; }
+    .crosshair::after { width: 16px; height: 2px; }
+
+    .target-label {
+      position: fixed;
+      z-index: 2;
+      top: calc(50% + 24px);
+      left: 50%;
+      min-height: 18px;
+      transform: translateX(-50%);
+      color: white;
+      font-size: 11px;
+      font-weight: 650;
+      text-shadow: 0 1px 5px #18201d;
+      pointer-events: none;
+    }
+
+    .portal-prompt {
+      position: fixed;
+      z-index: 2;
+      top: calc(50% + 50px);
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 12px;
+      border: 1px solid rgb(158 218 255 / 55%);
+      border-radius: 9px;
+      background: rgb(27 37 63 / 86%);
+      color: #e8f7ff;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 0 22px rgb(92 164 255 / 25%);
+      pointer-events: none;
+    }
+
+    .portal-prompt[hidden] { display: none; }
+
+    .inventory {
+      position: fixed;
+      z-index: 2;
+      bottom: 26px;
+      left: 50%;
+      display: flex;
+      gap: 8px;
+      transform: translateX(-50%);
+    }
+
+    .block-choice {
+      display: flex;
+      min-width: 116px;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 13px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--panel);
+      color: var(--ink);
+      cursor: pointer;
+      text-align: left;
+      backdrop-filter: blur(12px);
+      transition: border-color .15s, background .15s, transform .15s;
+    }
+
+    .block-choice:hover { transform: translateY(-2px); }
+    .block-choice[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: rgb(37 52 39 / 92%);
+      box-shadow: 0 0 0 2px rgb(200 236 131 / 22%);
+    }
+
+    .swatch {
+      width: 26px;
+      height: 26px;
+      flex: 0 0 auto;
+      border: 1px solid rgb(255 255 255 / 25%);
+      border-radius: 7px;
+      box-shadow: inset 0 2px 3px rgb(255 255 255 / 15%), inset 0 -3px 5px rgb(0 0 0 / 15%);
+    }
+
+    .swatch.dirt { background: #946344; }
+    .swatch.stone { background: #858b88; }
+    .swatch.wood { background: #b7834e; }
+    .block-name { display: block; font-size: 12px; font-weight: 700; }
+    .block-key { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; }
+
+    .controls {
+      position: fixed;
+      z-index: 2;
+      right: 24px;
+      bottom: 27px;
+      display: grid;
+      gap: 7px;
+      color: white;
+      font-size: 11px;
+      text-shadow: 0 1px 4px rgb(0 0 0 / 75%);
+      pointer-events: none;
+    }
+
+    .control-line { display: flex; align-items: center; gap: 7px; }
+
+    kbd {
+      min-width: 23px;
+      padding: 4px 6px;
+      border: 1px solid rgb(255 255 255 / 34%);
+      border-radius: 6px;
+      background: rgb(20 31 30 / 72%);
+      color: var(--ink);
+      font: inherit;
+      text-align: center;
+    }
+
+    .overlay {
+      position: fixed;
+      z-index: 4;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: linear-gradient(180deg, rgb(12 22 22 / 20%), rgb(12 22 22 / 55%));
+      backdrop-filter: blur(4px);
+      transition: opacity .2s, visibility .2s;
+    }
+
+    .overlay[hidden] { display: none; }
+
+    .welcome {
+      width: min(440px, 100%);
+      padding: 32px;
+      border: 1px solid rgb(255 255 255 / 20%);
+      border-radius: 22px;
+      background: rgb(22 35 33 / 91%);
+      box-shadow: 0 28px 80px rgb(10 24 24 / 35%);
+      text-align: center;
+    }
+
+    .welcome-mark {
+      display: grid;
+      width: 60px;
+      height: 60px;
+      margin: 0 auto 18px;
+      place-items: center;
+      border: 1px solid rgb(200 236 131 / 35%);
+      border-radius: 18px;
+      background: rgb(200 236 131 / 12%);
+      font-size: 29px;
+    }
+
+    .welcome h1 { margin: 0; font-size: clamp(24px, 5vw, 32px); letter-spacing: -.04em; }
+    .welcome p { margin: 11px 0 22px; color: var(--muted); font-size: 14px; line-height: 1.65; }
+
+    .start-button {
+      width: 100%;
+      padding: 13px 18px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #233123;
+      cursor: pointer;
+      font-weight: 800;
+      transition: filter .15s, transform .15s;
+    }
+
+    .start-button:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .start-button:focus-visible, .block-choice:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+    .small-note { margin: 13px 0 0 !important; font-size: 11px !important; }
+    .error-message { color: #ffc2ae !important; }
+
+    @media (max-width: 640px) {
+      .topbar { top: 15px; left: 15px; }
+      .status { top: 15px; right: 15px; padding: 9px 10px; font-size: 10px; }
+      .tagline { display: none; }
+      .inventory { bottom: 17px; gap: 5px; }
+      .block-choice { min-width: 0; gap: 7px; padding: 8px; }
+      .swatch { width: 22px; height: 22px; }
+      .block-name { font-size: 11px; }
+      .block-key { display: none; }
+      .controls { right: 15px; bottom: 84px; gap: 5px; font-size: 10px; }
+      .control-line { gap: 5px; }
+      .welcome { padding: 26px 22px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="world" aria-label="Mondo 3D da esplorare e costruire"></canvas>
+
+  <header class="topbar">
+    <div class="mark" aria-hidden="true">▦</div>
+    <div>
+      <p class="brand">Piccolo Mondo</p>
+      <p class="tagline">Un posto tutto tuo da costruire</p>
+    </div>
+  </header>
+
+  <div class="status"><span class="status-dot"></span><span id="block-count">Mondo pronto</span></div>
+  <div class="crosshair" aria-hidden="true"></div>
+  <div class="target-label" id="target-label" aria-live="polite"></div>
+  <div class="portal-prompt" id="portal-prompt" aria-live="polite" hidden>Premi E per attraversare il portale</div>
+
+  <nav class="inventory" aria-label="Scegli un blocco">
+    <button class="block-choice" type="button" data-block="dirt" aria-pressed="true">
+      <span class="swatch dirt" aria-hidden="true"></span>
+      <span><span class="block-name">Terra</span><span class="block-key">Tasto 1</span></span>
+    </button>
+    <button class="block-choice" type="button" data-block="stone" aria-pressed="false">
+      <span class="swatch stone" aria-hidden="true"></span>
+      <span><span class="block-name">Pietra</span><span class="block-key">Tasto 2</span></span>
+    </button>
+    <button class="block-choice" type="button" data-block="wood" aria-pressed="false">
+      <span class="swatch wood" aria-hidden="true"></span>
+      <span><span class="block-name">Legno</span><span class="block-key">Tasto 3</span></span>
+    </button>
+  </nav>
+
+  <aside class="controls" aria-label="Comandi">
+    <div class="control-line"><kbd>W</kbd><kbd>S</kbd><span>avanti e indietro</span></div>
+    <div class="control-line"><kbd>Mouse</kbd><span>guarda intorno</span></div>
+    <div class="control-line"><kbd>Click</kbd><span>rompi · destro: piazza</span></div>
+    <div class="control-line"><kbd>E</kbd><span>attraversa il portale</span></div>
+  </aside>
+
+  <section class="overlay" id="overlay">
+    <div class="welcome">
+      <div class="welcome-mark" aria-hidden="true">▦</div>
+      <h1 id="welcome-title">Il tuo piccolo mondo</h1>
+      <p id="welcome-copy">Cammina, guarda intorno e costruisci quello che vuoi.<br>Il mondo è tuo.</p>
+      <button class="start-button" id="start-button" type="button">Entra nel mondo</button>
+      <p class="small-note" id="start-note">W / S per camminare · mouse per guardare<br>Click sinistro rompe · destro piazza un blocco</p>
+    </div>
+  </section>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+
+    const canvas = document.querySelector("#world");
+    const overlay = document.querySelector("#overlay");
+    const startButton = document.querySelector("#start-button");
+    const welcomeTitle = document.querySelector("#welcome-title");
+    const welcomeCopy = document.querySelector("#welcome-copy");
+    const startNote = document.querySelector("#start-note");
+    const targetLabel = document.querySelector("#target-label");
+    const portalPrompt = document.querySelector("#portal-prompt");
+    const blockCount = document.querySelector("#block-count");
+    const blockNames = { dirt: "Terra", stone: "Pietra", wood: "Legno" };
+    const blockColors = { dirt: 0x916343, stone: 0x898d88, wood: 0xb47c49 };
+    const blockSize = 1;
+    const reach = 6;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xa9d8e8);
+    scene.fog = new THREE.Fog(0xa9d8e8, 24, 58);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.rotation.order = "YXZ";
+    camera.position.set(0, 2.1, 10);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    scene.add(new THREE.HemisphereLight(0xe4f7ff, 0x65533b, 2.1));
+    const sunlight = new THREE.DirectionalLight(0xfff0d7, 3.1);
+    sunlight.position.set(-12, 24, 10);
+    sunlight.castShadow = true;
+    sunlight.shadow.mapSize.set(1024, 1024);
+    sunlight.shadow.camera.left = -22;
+    sunlight.shadow.camera.right = 22;
+    sunlight.shadow.camera.top = 22;
+    sunlight.shadow.camera.bottom = -22;
+    sunlight.shadow.bias = -0.0004;
+    scene.add(sunlight);
+
+    function makeTexture(kind) {
+      const size = 16;
+      const textureCanvas = document.createElement("canvas");
+      textureCanvas.width = size;
+      textureCanvas.height = size;
+      const context = textureCanvas.getContext("2d");
+      const base = kind === "dirt" ? [139, 94, 60] : kind === "stone" ? [127, 134, 132] : [164, 112, 62];
+      let seed = kind === "dirt" ? 11 : kind === "stone" ? 37 : 73;
+      const random = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+
+      for (let y = 0; y < size; y += 1) {
+        for (let x = 0; x < size; x += 1) {
+          const variation = Math.floor(random() * 37) - 18;
+          const grain = kind === "wood" && x % 5 === 0 ? -19 : 0;
+          const shade = variation + grain;
+          context.fillStyle = `rgb(${base[0] + shade}, ${base[1] + shade}, ${base[2] + shade})`;
+          context.fillRect(x, y, 1, 1);
+        }
+      }
+
+      if (kind === "wood") {
+        context.fillStyle = "rgb(211 155 94)";
+        context.fillRect(4, 2, 1, 12);
+        context.fillRect(11, 0, 1, 16);
+      }
+
+      const texture = new THREE.CanvasTexture(textureCanvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.magFilter = THREE.NearestFilter;
+      texture.minFilter = THREE.NearestFilter;
+      return texture;
+    }
+
+    const materials = Object.fromEntries(
+      Object.entries(blockColors).map(([kind, color]) => [
+        kind,
+        new THREE.MeshStandardMaterial({
+          color,
+          map: makeTexture(kind),
+          roughness: 1,
+          metalness: 0
+        })
+      ])
+    );
+    const blockGeometry = new THREE.BoxGeometry(blockSize, blockSize, blockSize);
+    const blocks = new Map();
+    const blockMeshes = [];
+
+    function blockKey(x, y, z) {
+      return `${x},${y},${z}`;
+    }
+
+    function addBlock(x, y, z, kind) {
+      const key = blockKey(x, y, z);
+      if (blocks.has(key)) return false;
+      const mesh = new THREE.Mesh(blockGeometry, materials[kind]);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData = { x, y, z, kind };
+      scene.add(mesh);
+      blocks.set(key, mesh);
+      blockMeshes.push(mesh);
+      return true;
+    }
+
+    function removeBlock(mesh) {
+      const { x, y, z } = mesh.userData;
+      blocks.delete(blockKey(x, y, z));
+      scene.remove(mesh);
+      const index = blockMeshes.indexOf(mesh);
+      if (index !== -1) blockMeshes.splice(index, 1);
+      mesh.geometry = null;
+      mesh.material = null;
+    }
+
+    function terrainHeight() {
+      return 0;
+    }
+
+    for (let x = -14; x < 14; x += 1) {
+      for (let z = -15; z < 13; z += 1) {
+        const top = terrainHeight(x, z);
+        addBlock(x, top, z, "dirt");
+        addBlock(x, top - 1, z, "dirt");
+        addBlock(x, top - 2, z, "stone");
+        addBlock(x, top - 3, z, "stone");
+      }
+    }
+
+    function buildWoodenShelter() {
+      const x = 5;
+      const z = -5;
+      const ground = terrainHeight(x, z);
+
+      for (let dx = 0; dx < 4; dx += 1) {
+        for (let dz = 0; dz < 4; dz += 1) {
+          const edge = dx === 0 || dx === 3 || dz === 0 || dz === 3;
+          if (!edge) continue;
+          for (let y = 1; y <= 3; y += 1) {
+            const doorway = dx === 1 && dz === 0 && y < 3;
+            if (!doorway) addBlock(x + dx, ground + y, z + dz, "wood");
+          }
+        }
+      }
+      for (let dx = -1; dx <= 4; dx += 1) {
+        for (let dz = -1; dz <= 4; dz += 1) {
+          addBlock(x + dx, ground + 4, z + dz, "wood");
+        }
+      }
+    }
+
+    buildWoodenShelter();
+
+    const portalUniforms = [];
+
+    function buildPortalFrame(x, z) {
+      for (const side of [-2, 2]) {
+        for (let y = 1; y <= 3; y += 1) addBlock(x + side, y, z, "stone");
+      }
+      for (let dx = -1; dx <= 1; dx += 1) addBlock(x + dx, 4, z, "stone");
+    }
+
+    function addPortalSurface(x, z) {
+      const uniforms = { uTime: { value: 0 } };
+      const material = new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          varying vec2 vUv;
+          uniform float uTime;
+          void main() {
+            vec2 point = vUv - 0.5;
+            point.x *= 0.8;
+            float radius = length(point);
+            float angle = atan(point.y, point.x);
+            float swirl = sin(angle * 5.0 + radius * 28.0 - uTime * 2.3);
+            float bands = sin(radius * 42.0 - uTime * 3.0 + swirl * 0.9);
+            float edge = 1.0 - smoothstep(0.12, 0.52, radius);
+            vec3 color = mix(
+              vec3(0.14, 0.18, 0.55),
+              vec3(0.72, 0.24, 0.92),
+              0.5 + 0.5 * sin(angle * 2.0 - uTime)
+            );
+            color = mix(color, vec3(0.28, 0.85, 0.96), smoothstep(0.1, 0.85, 0.5 + 0.5 * bands) * 0.72);
+            float alpha = (0.42 + 0.35 * (0.5 + 0.5 * bands)) * edge;
+            gl_FragColor = vec4(color, alpha);
+          }
+        `,
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const surface = new THREE.Mesh(new THREE.PlaneGeometry(2.85, 2.95), material);
+      surface.position.set(x, 2, z);
+      surface.renderOrder = 1;
+      scene.add(surface);
+      const glow = new THREE.PointLight(0x64bfff, 2.2, 8);
+      glow.position.set(x, 2, z + 0.3);
+      scene.add(glow);
+      portalUniforms.push(uniforms);
+    }
+
+    const portals = [
+      { x: 0, frameZ: 5, surfaceZ: 4.47, destination: { x: 10, z: -7 } },
+      { x: 10, frameZ: -10, surfaceZ: -10.53, destination: { x: 0, z: 7 } }
+    ];
+
+    portals.forEach((portal) => {
+      buildPortalFrame(portal.x, portal.frameZ);
+      addPortalSurface(portal.x, portal.surfaceZ);
+    });
+
+    const outline = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(1.025, 1.025, 1.025)),
+      new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })
+    );
+    outline.visible = false;
+    outline.renderOrder = 2;
+    scene.add(outline);
+
+    const raycaster = new THREE.Raycaster();
+    raycaster.far = reach;
+    const screenCenter = new THREE.Vector2(0, 0);
+    const keys = new Set();
+    let selectedBlock = "dirt";
+    let yaw = 0;
+    let pitch = 0;
+    let previousFrame = performance.now();
+
+    function updateBlockCount() {
+      blockCount.textContent = `${blocks.size.toLocaleString("it-IT")} blocchi nel mondo`;
+    }
+
+    function findTarget() {
+      raycaster.setFromCamera(screenCenter, camera);
+      return raycaster.intersectObjects(blockMeshes, false)[0] ?? null;
+    }
+
+    function findNearbyPortal() {
+      let nearest = null;
+      let nearestDistance = Infinity;
+      for (const portal of portals) {
+        const distance = Math.hypot(camera.position.x - portal.x, camera.position.z - portal.surfaceZ);
+        if (Math.abs(camera.position.x - portal.x) < 1.8 && distance < 3 && distance < nearestDistance) {
+          nearest = portal;
+          nearestDistance = distance;
+        }
+      }
+      return nearest;
+    }
+
+    function updateTarget() {
+      portalPrompt.hidden = !findNearbyPortal();
+      const hit = findTarget();
+      if (!hit) {
+        outline.visible = false;
+        targetLabel.textContent = "";
+        return;
+      }
+      outline.visible = true;
+      outline.position.copy(hit.object.position);
+      targetLabel.textContent = `${blockNames[hit.object.userData.kind]} · ${hit.distance.toFixed(1)} m`;
+    }
+
+    function setSelectedBlock(kind) {
+      if (!materials[kind]) return;
+      selectedBlock = kind;
+      document.querySelectorAll(".block-choice").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.block === kind));
+      });
+    }
+
+    document.querySelectorAll(".block-choice").forEach((button) => {
+      button.addEventListener("click", () => setSelectedBlock(button.dataset.block));
+    });
+
+    function isPlayerSpace(x, y, z) {
+      const playerX = Math.round(camera.position.x);
+      const playerZ = Math.round(camera.position.z);
+      return Math.abs(x - camera.position.x) < 0.8
+        && Math.abs(z - camera.position.z) < 0.8
+        && y >= 0
+        && y <= 2
+        && Math.abs(x - playerX) < 1
+        && Math.abs(z - playerZ) < 1;
+    }
+
+    function interact(button) {
+      const hit = findTarget();
+      if (!hit) return;
+
+      if (button === 0) {
+        removeBlock(hit.object);
+        updateBlockCount();
+        return;
+      }
+
+      if (button === 2) {
+        const normal = hit.face.normal;
+        const x = Math.round(hit.object.position.x + normal.x);
+        const y = Math.round(hit.object.position.y + normal.y);
+        const z = Math.round(hit.object.position.z + normal.z);
+        if (isPlayerSpace(x, y, z)) return;
+        if (addBlock(x, y, z, selectedBlock)) updateBlockCount();
+      }
+    }
+
+    canvas.addEventListener("mousedown", (event) => {
+      if (document.pointerLockElement !== canvas) return;
+      if (event.button === 0 || event.button === 2) interact(event.button);
+    });
+    canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+
+    document.addEventListener("mousemove", (event) => {
+      if (document.pointerLockElement !== canvas) return;
+      yaw -= event.movementX * 0.0022;
+      pitch = THREE.MathUtils.clamp(pitch - event.movementY * 0.002, -1.35, 1.35);
+      camera.rotation.set(pitch, yaw, 0);
+    });
+
+    function showPausedState() {
+      overlay.hidden = false;
+      welcomeTitle.textContent = "Fai una pausa";
+      welcomeCopy.innerHTML = "Il tuo mondo ti aspetta.<br>Riprendi da dove eri rimasto.";
+      startButton.textContent = "Riprendi a giocare";
+      startNote.textContent = "Premi ESC per liberare il mouse";
+      startNote.classList.remove("error-message");
+    }
+
+    function startGame() {
+      if (!canvas.requestPointerLock) {
+        startNote.textContent = "Il tuo browser non supporta i comandi con il mouse. Prova con un browser aggiornato.";
+        startNote.classList.add("error-message");
+        return;
+      }
+      canvas.requestPointerLock();
+    }
+
+    startButton.addEventListener("click", startGame);
+    document.addEventListener("pointerlockchange", () => {
+      const playing = document.pointerLockElement === canvas;
+      overlay.hidden = playing;
+      portalPrompt.hidden = true;
+      if (!playing) showPausedState();
+    });
+    document.addEventListener("pointerlockerror", () => {
+      startNote.textContent = "Non riesco ad attivare il mouse. Fai clic per riprovare.";
+      startNote.classList.add("error-message");
+    });
+
+    document.addEventListener("keydown", (event) => {
+      const key = event.key.toLowerCase();
+      if (key === "e" && document.pointerLockElement === canvas && !event.repeat) {
+        const portal = findNearbyPortal();
+        if (portal) {
+          camera.position.set(portal.destination.x, 2.1, portal.destination.z);
+          yaw = 0;
+          pitch = 0;
+          camera.rotation.set(pitch, yaw, 0);
+          keys.clear();
+          event.preventDefault();
+        }
+      }
+      if (key === "1" || key === "2" || key === "3") {
+        setSelectedBlock(["dirt", "stone", "wood"][Number(key) - 1]);
+      }
+      if (["w", "s", "arrowup", "arrowdown"].includes(key)) {
+        event.preventDefault();
+        keys.add(key);
+      }
+    });
+
+    document.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
+    window.addEventListener("blur", () => keys.clear());
+
+    function canMoveTo(x, z) {
+      const gridX = Math.round(x);
+      const gridZ = Math.round(z);
+      const feetY = 1;
+      const headY = 2;
+      for (let dx = -1; dx <= 1; dx += 1) {
+        for (let dz = -1; dz <= 1; dz += 1) {
+          for (let y = feetY; y <= headY; y += 1) {
+            if (blocks.has(blockKey(gridX + dx, y, gridZ + dz))) return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const delta = Math.min((now - previousFrame) / 1000, 0.05);
+      previousFrame = now;
+
+      if (document.pointerLockElement === canvas) {
+        const forward = keys.has("w") || keys.has("arrowup");
+        const backward = keys.has("s") || keys.has("arrowdown");
+        const direction = Number(forward) - Number(backward);
+        if (direction !== 0) {
+          const distance = direction * 5 * delta;
+          const nextX = camera.position.x + Math.sin(yaw) * distance;
+          const nextZ = camera.position.z - Math.cos(yaw) * distance;
+          if (canMoveTo(nextX, camera.position.z)) camera.position.x = nextX;
+          if (canMoveTo(camera.position.x, nextZ)) camera.position.z = nextZ;
+        }
+        updateTarget();
+      }
+
+      portalUniforms.forEach((uniforms) => {
+        uniforms.uTime.value = now / 1000;
+      });
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    updateBlockCount();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
